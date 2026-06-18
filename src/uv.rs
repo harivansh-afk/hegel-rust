@@ -32,10 +32,16 @@ fn home_dir() -> Option<PathBuf> {
     }
 }
 
-fn find_uv_impl(uv_in_path: Option<PathBuf>, cache: PathBuf) -> String {
+fn find_uv_impl(uv_in_path: Option<PathBuf>, cache: Option<PathBuf>) -> String {
     if let Some(path) = uv_in_path {
         return path.to_string_lossy().into_owned();
     }
+    let cache = cache.unwrap_or_else(|| {
+        panic!(
+            "uv was not found on PATH and Hegel could not determine a cache directory. \
+             Set XDG_CACHE_HOME or HOME, or install uv on PATH."
+        )
+    });
     let cached = cache.join(UV_BINARY_NAME);
     if cached.is_file() {
         return cached.to_string_lossy().into_owned();
@@ -111,12 +117,11 @@ fn find_in_path(name: &str) -> Option<PathBuf> {
     None
 }
 
-fn cache_dir_from(xdg_cache_home: Option<String>, home_dir: Option<PathBuf>) -> PathBuf {
+fn cache_dir_from(xdg_cache_home: Option<String>, home_dir: Option<PathBuf>) -> Option<PathBuf> {
     if let Some(xdg_cache) = xdg_cache_home {
-        return PathBuf::from(xdg_cache).join("hegel");
+        return Some(PathBuf::from(xdg_cache).join("hegel"));
     }
-    let home = home_dir.expect("Could not determine home directory");
-    home.join(".cache").join("hegel")
+    home_dir.map(|home| home.join(".cache").join("hegel"))
 }
 
 #[cfg(test)]

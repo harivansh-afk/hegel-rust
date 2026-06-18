@@ -3,13 +3,19 @@ use super::*;
 #[test]
 fn test_cache_dir_with_xdg() {
     let result = cache_dir_from(Some("/tmp/xdg".to_string()), None);
-    assert_eq!(result, PathBuf::from("/tmp/xdg/hegel"));
+    assert_eq!(result, Some(PathBuf::from("/tmp/xdg/hegel")));
 }
 
 #[test]
 fn test_cache_dir_with_home() {
     let result = cache_dir_from(None, Some(PathBuf::from("/home/test")));
-    assert_eq!(result, PathBuf::from("/home/test/.cache/hegel"));
+    assert_eq!(result, Some(PathBuf::from("/home/test/.cache/hegel")));
+}
+
+#[test]
+fn test_cache_dir_without_xdg_or_home_returns_none() {
+    let result = cache_dir_from(None, None);
+    assert_eq!(result, None);
 }
 
 #[test]
@@ -30,7 +36,7 @@ fn test_find_uv_impl_uses_path_uv_when_available() {
     let temp = tempfile::tempdir().unwrap();
     let fake_uv = temp.path().join("uv");
     std::fs::write(&fake_uv, b"fake uv").unwrap();
-    let result = find_uv_impl(Some(fake_uv.clone()), PathBuf::from("/nonexistent"));
+    let result = find_uv_impl(Some(fake_uv.clone()), None);
     assert_eq!(result, fake_uv.to_string_lossy());
 }
 
@@ -40,8 +46,14 @@ fn test_find_uv_impl_returns_cached_when_not_in_path() {
     let cache = temp.path().to_path_buf();
     let fake_uv = cache.join(UV_BINARY_NAME);
     std::fs::write(&fake_uv, b"fake uv").unwrap();
-    let result = find_uv_impl(None, cache);
+    let result = find_uv_impl(None, Some(cache));
     assert_eq!(result, fake_uv.to_string_lossy());
+}
+
+#[test]
+#[should_panic(expected = "uv was not found on PATH")]
+fn test_find_uv_impl_reports_missing_cache_root() {
+    find_uv_impl(None, None);
 }
 
 #[test]
@@ -62,7 +74,7 @@ fn test_find_uv_impl_installs_when_missing() {
     let cache = temp.path().to_path_buf();
     let cached_uv = cache.join("uv");
 
-    let result = find_uv_impl(None, cache);
+    let result = find_uv_impl(None, Some(cache));
 
     assert!(cached_uv.is_file());
     assert_eq!(result, cached_uv.to_string_lossy());
